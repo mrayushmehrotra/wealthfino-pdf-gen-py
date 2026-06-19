@@ -1,0 +1,6 @@
+fastapi>=0.115.0
+uvicorn>=0.32.0
+yfinance>=0.2.50
+matplotlib>=3.9.0
+mplfinance>=0.12.0a0
+weasyprint>=62.0
