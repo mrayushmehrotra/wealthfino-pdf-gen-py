@@ -11,13 +11,35 @@ CLI usage:
 import argparse
 import io
 import os
+import time
 from datetime import datetime, timedelta
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import mplfinance as mpf
+import requests
 import yfinance as yf
+
+
+def _make_yf_session() -> requests.Session:
+    """Return a requests session with a browser User-Agent.
+
+    Cloud IPs (Render, AWS, etc.) are often rate-limited by Yahoo Finance
+    when using the default yfinance User-Agent.  Spoofing a real browser
+    User-Agent reliably bypasses this on most deployments.
+    """
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/125.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    })
+    return session
 
 
 def to_yahoo_symbol(symbol: str, exchange: str) -> str:
@@ -34,13 +56,39 @@ def scrape_stock_chart(symbol: str, exchange: str = "NSE", output_path: str | No
 
     print(f"[chart] fetching OHLC data for {yahoo_sym}")
 
-    ticker = yf.Ticker(yahoo_sym)
+    session = _make_yf_session()
+    ticker = yf.Ticker(yahoo_sym, session=session)
     end = datetime.now()
     start = end - timedelta(days=180)
-    df = ticker.history(start=start.strftime("%Y-%m-%d"), end=end.strftime("%Y-%m-%d"), interval="1d")
 
-    if df.empty:
-        raise ValueError(f"No OHLC data found for {yahoo_sym}")
+    # Retry up to 3 times — cloud IPs can hit transient Yahoo rate limits
+    df = None
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            df = ticker.history(
+                start=start.strftime("%Y-%m-%d"),
+                end=end.strftime("%Y-%m-%d"),
+                interval="1d",
+            )
+            if not df.empty:
+                break
+            print(f"[chart] attempt {attempt}: empty response, retrying...")
+        except Exception as e:
+            last_error = e
+            print(f"[chart] attempt {attempt} error: {e}")
+        if attempt < 3:
+            time.sleep(2 * attempt)   # 2s, 4s back-off
+
+    if df is None or df.empty:
+        msg = (
+            f"Could not fetch chart data for '{yahoo_sym}'. "
+            "The symbol may be invalid, delisted, or Yahoo Finance is temporarily "
+            "unavailable. Try using the manual price field and retry."
+        )
+        if last_error:
+            msg += f" (last error: {last_error})"
+        raise ValueError(msg)
 
     print(f"[chart] got {len(df)} OHLC bars for {yahoo_sym}")
     df_tail = df.tail(90)

@@ -12,7 +12,27 @@ Data collected:
 
 from datetime import datetime
 
+import requests
 import yfinance as yf
+
+
+def _make_yf_session() -> requests.Session:
+    """Return a requests session with a browser User-Agent.
+
+    Cloud IPs (Render, AWS, etc.) are often blocked by Yahoo Finance
+    when using the default yfinance User-Agent.
+    """
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/125.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    })
+    return session
 
 
 def fmt(value: float | None, decimals: int = 2) -> str | None:
@@ -53,7 +73,8 @@ def scrape_yahoo_finance_extended(symbol: str) -> dict:
     log_step("main", "fetching data via yfinance", {"symbol": upper})
     t_total = datetime.now()
 
-    ticker = yf.Ticker(upper)
+    session = _make_yf_session()
+    ticker = yf.Ticker(upper, session=session)
 
     try:
         info = ticker.info

@@ -236,5 +236,8 @@ async def generate_pdf(body: dict):
         )
     except HTTPException:
         raise
+    except ValueError as e:
+        # Bad symbol, no data, delisted, etc. — user-fixable
+        raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
