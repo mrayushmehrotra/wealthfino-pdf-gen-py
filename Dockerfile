@@ -25,4 +25,4 @@ COPY . .
 EXPOSE 10000
 ENV PORT=10000
 
-CMD ["python", "main.py"]
+CMD ["sh", "-c", "uvicorn api.server:app --host 0.0.0.0 --port ${PORT}"]
