@@ -1,13 +1,14 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 WORKDIR /app
 
-# WeasyPrint system dependencies (no Chromium needed)
+# WeasyPrint system dependencies for Debian 12 (Bookworm)
 RUN apt-get update && apt-get install -y \
     libpango-1.0-0 \
+    libpangoft2-1.0-0 \
     libpangocairo-1.0-0 \
-    libgdk-pixbuf2.0-0 \
-    libffi-dev \
+    libharfbuzz0b \
+    libffi8 \
     shared-mime-info \
     ca-certificates \
     fonts-liberation \
